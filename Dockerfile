@@ -2,7 +2,7 @@ FROM node:20-bookworm-slim AS node-deps
 
 WORKDIR /app
 COPY package*.json ./
-RUN npm install --omit=dev
+RUN npm ci --omit=dev
 
 
 FROM gradle:8.9-jdk17 AS android-builder
@@ -47,13 +47,24 @@ COPY --from=node-deps /app/node_modules ./node_modules
 COPY . .
 
 RUN chmod +x /app/entrypoint.sh \
-    && mkdir -p /app/data
+    && mkdir -p /app/data \
+    && chown -R node:node /app/data
 
-ENV PATH=/opt/android-build-tools:${PATH} \
+ENV NODE_ENV=production \
+    PORT=3000 \
+    TZ=Asia/Shanghai \
+    PATH=/opt/android-build-tools:${PATH} \
     ANDROID_BUILD_TOOLS=/opt/android-build-tools \
     APKTOOL_JAR=/opt/apktool.jar \
-    DB_PATH=/app/data/db.json
+    DB_PATH=/app/data/db.json \
+    BACKUP_DIR=/app/data/backups
+
+# 站点配置、备份和 Android 签名都在这里；docker run 时请挂载卷持久化
+VOLUME ["/app/data"]
 
 EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/config').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 ENTRYPOINT ["/app/entrypoint.sh"]

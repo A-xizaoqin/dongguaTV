@@ -39,12 +39,37 @@ docker compose up -d --build
 
 正式使用建议选一台能稳定访问 TMDb 的海外服务器；域名和 HTTPS 配置见[教程](https://minerchu.github.io/dongguaTV/#reverse-proxy)。
 
-不想用 Compose 时，可以构建单容器版本：
+不想用 Compose 时，可以直接用 `docker run` 部署。标准镜像包含 APK 编译组件，后台能生成 Android 客户端：
+
+```bash
+git clone https://github.com/Minerchu/dongguaTV.git
+cd dongguaTV
+
+docker build -t dongguatv .
+
+docker run -d --name dongguatv \
+  --restart unless-stopped \
+  -p 3000:3000 \
+  -v dongguatv-data:/app/data \
+  -e ADMIN_PASSWORD=你的密码 \
+  dongguatv
+```
+
+启动后访问 `http://服务器IP:3000`，后台是 `http://服务器IP:3000/admin.html`。说明：
+
+- `-p 3000:3000` 左边是宿主机端口，想换访问端口改左边即可，例如 `-p 8080:3000`。
+- `-v dongguatv-data:/app/data` 把站点配置、备份和 Android 签名持久化在命名卷里，删容器、升级镜像都不会丢；也可以换成宿主机目录，例如 `-v "$PWD/data:/app/data"`。
+- `ADMIN_PASSWORD` 务必改成自己的密码。可选环境变量还有 `TMDB_API_KEY` / `TMDB_READ_TOKEN`（也可以登录后台填写）、`PANSOU_URL`（外部 PanSou 地址，不填则没有网盘搜索）、`ADMIN_ALLOWED_IPS`、`API_ALLOWED_ORIGINS`，完整列表见 [.env.example](.env.example)，用 `-e 变量=值` 逐个传入即可。
+- 查看日志：`docker logs -f dongguatv`；停止：`docker stop dongguatv`。
+- 升级：`git pull` 后重新 `docker build -t dongguatv .`，再 `docker rm -f dongguatv` 并用上面同一条 `docker run` 命令启动（数据卷保留）。
+
+也可以构建单容器 All-in-One 版本（主站 + PanSou 网盘搜索在同一个镜像里）：
 
 ```bash
 docker build -f Dockerfile.allinone -t dongguatv:allinone .
 
 docker run -d --name dongguatv \
+  --restart unless-stopped \
   -p 3000:3000 \
   -v dongguatv-data:/app/data \
   -e ADMIN_PASSWORD=你的密码 \
